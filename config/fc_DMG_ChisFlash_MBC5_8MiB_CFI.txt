@@ -1,0 +1,217 @@
+{
+  "type": "DMG",
+  "names": [
+    "ChisFlash MBC5 8 MiB (MX29LV640EB/ET, CFI)"
+  ],
+  "flash_ids": [
+    [
+      194,
+      194,
+      203,
+      203
+    ],
+    [
+      194,
+      194,
+      201,
+      201
+    ]
+  ],
+  "voltage": 3.3,
+  "flash_size": 8388608,
+  "start_addr": 16384,
+  "first_bank": 0,
+  "write_pin": "WR",
+  "chip_erase_timeout": 360,
+  "mbc": 25,
+  "command_set": "AMD",
+  "commands": {
+    "reset": [
+      [
+        0,
+        240
+      ]
+    ],
+    "read_identifier": [
+      [
+        0,
+        240
+      ],
+      [
+        2730,
+        170
+      ],
+      [
+        1365,
+        85
+      ],
+      [
+        2730,
+        144
+      ]
+    ],
+    "chip_erase": [
+      [
+        2730,
+        170
+      ],
+      [
+        1365,
+        85
+      ],
+      [
+        2730,
+        128
+      ],
+      [
+        2730,
+        170
+      ],
+      [
+        1365,
+        85
+      ],
+      [
+        2730,
+        16
+      ]
+    ],
+    "chip_erase_wait_for": [
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        0,
+        255,
+        255
+      ]
+    ],
+    "sector_erase": [
+      [
+        2730,
+        170
+      ],
+      [
+        1365,
+        85
+      ],
+      [
+        2730,
+        128
+      ],
+      [
+        2730,
+        170
+      ],
+      [
+        1365,
+        85
+      ],
+      [
+        "SA",
+        48
+      ]
+    ],
+    "sector_erase_wait_for": [
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        "SA",
+        255,
+        255
+      ]
+    ],
+    "single_write": [
+      [
+        2730,
+        170
+      ],
+      [
+        1365,
+        85
+      ],
+      [
+        2730,
+        160
+      ],
+      [
+        "PA",
+        "PD"
+      ]
+    ],
+    "single_write_wait_for": [
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null
+      ]
+    ],
+    "read_cfi": [
+      [
+        170,
+        152
+      ]
+    ]
+  },
+  "sector_size_from_cfi": true
+}

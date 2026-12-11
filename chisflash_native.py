@@ -25,13 +25,14 @@ from FlashGBX.hw_GBFlash import GbxDevice as _GBFlashBase
 from FlashGBX.hw_GBxCartRW import GbxDevice as OfficialGBxCartRW
 from FlashGBX.hw_JoeyJr import GbxDevice as _DeviceBase
 from FlashGBX.LK_Device import LK_Device, ANSI, dprint
+from FlashGBX.Mapper import AGB_GPIO, DMG_Mapper
 from FlashGBX import i18n
-from FlashGBX.i18n import __
+from FlashGBX.i18n import __, c__
 from FlashGBX.RomFileAGB import RomFileAGB
 from FlashGBX.RomFileDMG import RomFileDMG
 
 PLUGIN_NAME = "GBFlash and ChisFlash Carbonate / Beggar"
-PLUGIN_VERSION = "0.3.7"
+PLUGIN_VERSION = "0.3.8"
 PLUGIN_DESCRIPTION = "Supports ChisFlash Carbonate and Beggar, restores GBxCart RW v1.3, and adds a power-on delay for GBFlash."
 IDENTITY_REQUEST = b'\x55\xaa'
 CARBONATE_PRODUCTS = ('ChisFlash Carbonate', 'ChisFlash Carbonate Original')
@@ -701,12 +702,24 @@ class GbxDevice(_DeviceBase):
             # 沿用头解析信息和界面容量选择，不为初始化追加容量读取探针。
             data.setdefault('rom_size', 0x2000000)
         data.update(raw=header, has_rtc=False, rtc_dict={},
-                    rtc_string=_localized_label(
-                        'RTC was not read.',
-                        '首版插件未读取 RTC'),
-                    no_rtc_reason=_localized_label(
-                        'The Beggar plugin does not yet support RTC access.',
-                        '盖中盖 RTC 适配尚未实现'))
+                    rtc_string=c__('Game Data', 'Not available'), no_rtc_reason=None)
+        if checkRtc and data.get('logo_correct'):
+            callbacks = dict(cart_write_fncptr=self._cart_write, cart_read_fncptr=self._cart_read,
+                             cart_powercycle_fncptr=self.CartPowerCycle, clk_toggle_fncptr=self._clk_toggle)
+            if self.MODE == 'DMG' and data['mapper_raw'] in (0x0F, 0x10, 0x110, 0x206):
+                mapper = DMG_Mapper().GetInstance(args={'mbc': data['mapper_raw']}, **callbacks)
+                if mapper.HasRTC():
+                    mapper.LatchRTC()
+                    data.update(has_rtc=True, rtc_buffer=mapper.ReadRTC(), rtc_dict=mapper.GetRTCDict())
+            elif self.MODE == 'AGB' and header[0xC5:0xCA:2] == bytes(3):
+                gpio = AGB_GPIO(args={'rtc': True}, **callbacks)
+                status = gpio.HasRTC()
+                if status is True:
+                    data.update(has_rtc=True, rtc_buffer=gpio.ReadRTC())
+                data['rtc_dict'] = gpio.GetRTCDict(has_rtc=status)
+            if data['rtc_dict']:
+                data['rtc_string'] = data['rtc_dict']['string']
+        self.INFO.pop('rtc_buffer', None)
         self.INFO.update(data)
         self.INFO.setdefault('dump_info', {})['header'] = data
         self.INFO['flash_type'] = data.get('flash_type', 0)
@@ -839,6 +852,13 @@ class GbxDevice(_DeviceBase):
                 self.CartPowerOn()
             elif command == self.DEVICE_CMD['CART_PWR_OFF']:
                 self.CartPowerOff()
+            elif command == self.DEVICE_CMD['AGB_READ_GPIO_RTC'] and self.MODE == 'AGB':
+                # 官方备份流程读取一个状态字节，再读取七个 BCD 日期时间字节。
+                gpio = AGB_GPIO(args={'rtc': True}, cart_write_fncptr=self._cart_write,
+                                cart_read_fncptr=self._cart_read)
+                rtc = gpio.ReadRTC()
+                self._reply.extend(rtc[7:8] + rtc[:7])
+                continue
             elif command not in (self.DEVICE_CMD['ENABLE_PULLUPS'], self.DEVICE_CMD['DISABLE_PULLUPS'],
                                  self.DEVICE_CMD['SET_ADDR_AS_INPUTS'], self.DEVICE_CMD['DMG_MBC_RESET'], self.DEVICE_CMD['NULL']):
                 raise UnsupportedNativeFeature(_localized_label(
@@ -886,7 +906,10 @@ class GbxDevice(_DeviceBase):
     def SupportsAudioAsWe(self): return False
     def ChangeBaudRate(self, value): return None
     def GetDeviceSerial(self): return None
-    def _clk_toggle(self, num=1):
+    def _clk_toggle(self, num=1, frequency=0):
+        if self.MODE == 'DMG' and num in (50, 60) and not frequency:
+            # MBC3 使用原生 GBC 总线事务，和盖中盖网页端一样不另发 CLK 命令。
+            return
         raise UnsupportedNativeFeature(_localized_label(
             'The Beggar native protocol does not support individual CLK pulses.',
             '盖中盖基础协议不支持逐次 CLK 脉冲'))

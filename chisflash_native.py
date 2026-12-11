@@ -591,6 +591,7 @@ class GbxDevice(_DeviceBase):
         self.ERROR_ARGS, self.CANCEL_ARGS = {}, {}
         self.ERROR = self.CANCEL = False
         self.SUPPORTED_CARTS = {}
+        self._detecting_flash = False
         self._commands = [(0, 0)] * 6
         self._input, self._reply = bytearray(), bytearray()
         self._payload = None
@@ -762,8 +763,17 @@ class GbxDevice(_DeviceBase):
                 self._native.write('SRAM' if self.MODE == 'AGB' else 'DMG', address, bytes([value & 255]))
             return True
 
+    def DetectFlash(self, limitVoltage=False):
+        previous = self._detecting_flash
+        self._detecting_flash = True
+        try:
+            return super().DetectFlash(limitVoltage=limitVoltage)
+        finally:
+            self._detecting_flash = previous
+
     def _cart_write_flash(self, commands, flashcart=False):
-        for address, value in commands:
+        for command in commands:
+            address, value = command[:2]
             self._cart_write(address, value, flashcart=flashcart, sram=self.MODE == 'AGB' and not flashcart)
         return True
 
@@ -842,7 +852,7 @@ class GbxDevice(_DeviceBase):
                 self.MODE = 'DMG'
                 self.FW_VAR['CART_MODE'] = 1
             elif command in (self.DEVICE_CMD['SET_VOLTAGE_3_3V'], self.DEVICE_CMD['SET_VOLTAGE_5V']):
-                if command == self.DEVICE_CMD['SET_VOLTAGE_5V']:
+                if command == self.DEVICE_CMD['SET_VOLTAGE_5V'] and not self._detecting_flash:
                     raise UnsupportedNativeFeature(_localized_label(
                         'The Beggar plugin cannot switch cartridge voltage. '
                         'Programming that requires switching to 5 V is unsupported.',

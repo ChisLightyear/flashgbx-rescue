@@ -37,3 +37,5 @@ Please share hardware test results in Issues. Include the device model, firmware
 ## Acknowledgments
 
 Thanks to Lesserkuma and the FlashGBX contributors for building and maintaining FlashGBX and adding plugin support. [Official FlashGBX repository](https://github.com/Lesserkuma/FlashGBX)
+
+Thanks to [booshankles](https://github.com/booshankles) for sharing the RTC code they wrote for their own cartridges and testing it on their Beggar hardware. Their work helped us add RTC support to the native plugin. [PR #1](https://github.com/ChisLightyear/flashgbx-rescue/pull/1)

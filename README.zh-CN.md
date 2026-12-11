@@ -37,3 +37,5 @@ FlashGBX Rescue 收录社区维护的烧录器插件，让更多 GB/GBA 烧录�
 ## 鸣谢
 
 感谢 Lesserkuma 和 FlashGBX 贡献者开发和维护 FlashGBX，并提供插件支持。 [FlashGBX 官方主线](https://github.com/Lesserkuma/FlashGBX)
+
+感谢 [booshankles](https://github.com/booshankles) 分享为自己的卡带编写的 RTC 代码，并在盖中盖上做了实机测试。这份工作帮助我们为盖中盖原生插件加入了 RTC 支持。[PR #1](https://github.com/ChisLightyear/flashgbx-rescue/pull/1)

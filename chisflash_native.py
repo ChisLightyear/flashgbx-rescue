@@ -30,6 +30,7 @@ from FlashGBX import i18n
 from FlashGBX.i18n import __, c__
 from FlashGBX.RomFileAGB import RomFileAGB
 from FlashGBX.RomFileDMG import RomFileDMG
+from FlashGBX.CartridgeTypes import AgbSaveTypes
 
 PLUGIN_NAME = "GBFlash and ChisFlash Carbonate / Beggar"
 PLUGIN_VERSION = "0.3.8"
@@ -551,7 +552,14 @@ class NativeLink:
                 body += struct.pack('<H', buffer_size)
                 command = 0xf4 if mode == 'AGB' else 0xfc
             else:
-                command = 0xf5 if mode == 'AGB' else 0xf7 if mode == 'SRAM' else 0xfa
+                if mode == 'AGB':
+                    command = 0xf5
+                elif mode == 'FLASH':
+                    command = 0xf9
+                elif mode == 'SRAM':
+                    command = 0xf7
+                else:
+                    command = 0xfa
             self.request(command, body + data[offset:offset + size], ack=True, timeout=30)
             offset += size
 
@@ -597,6 +605,7 @@ class GbxDevice(_DeviceBase):
         self._busy = False
         self._lock = threading.RLock()
         self._native = None
+        self._flash_restore_preflight = None
         self.LAST_CHECK_ACTIVE = 0
 
     def GetCandidatePorts(self, serial_ports=None):
@@ -739,7 +748,59 @@ class GbxDevice(_DeviceBase):
                 self.SetProgress({'action': 'READ', 'bytes_added': len(raw)})
             return bytearray(raw)
 
+    def _preflight_flash_restore(self, args):
+        save_type = args.get('save_type')
+        expected_size = {4: 0x10000, 5: 0x20000}.get(save_type)
+        if expected_size is None:
+            raise UnsupportedNativeFeature(_localized_label(
+                'The Beggar plugin only supports standard AMD GBA flash saves.',
+                '盖中盖插件仅支持标准 AMD GBA Flash 存档'))
+        save_size = args.get('save_size', expected_size)
+        if save_size != expected_size:
+            raise UnsupportedNativeFeature(_localized_label(
+                'The selected GBA flash save size is not supported.',
+                '所选 GBA Flash 存档容量不受支持'))
+
+        result = self.ReadFlashSaveID()
+        if result is False:
+            raise UnsupportedNativeFeature(_localized_label(
+                'Could not identify the GBA flash save chip before erasing.',
+                '擦除前无法识别 GBA Flash 存档芯片'))
+        chip_id, _ = result
+        save_types = AgbSaveTypes()
+        if (not save_types.IsValidFlashChipIndex(chip_id) or chip_id == 0x1F3D
+                or save_types.GetFlashChipSize(chip_id) != expected_size):
+            raise UnsupportedNativeFeature(_localized_label(
+                f'GBA flash save chip 0x{chip_id:04X} or its programming algorithm is unsupported.',
+                f'不支持 GBA Flash 存档芯片 0x{chip_id:04X} 或其编程算法'))
+        return {'chip_id': chip_id, 'save_size': expected_size}
+
+    def _BackupRestoreRAM(self, args):
+        previous = self._flash_restore_preflight
+        self._flash_restore_preflight = None
+        try:
+            if self.MODE == 'AGB' and args.get('mode') == 3 and args.get('save_type') in (4, 5):
+                self._flash_restore_preflight = self._preflight_flash_restore(args)
+            return super()._BackupRestoreRAM(args)
+        finally:
+            self._flash_restore_preflight = previous
+
     def WriteRAM(self, address, buffer, command=None, max_length=256):
+        flash_command = isinstance(command, (bytes, bytearray)) and bytes(command).startswith(
+            bytes([self.DEVICE_CMD['AGB_CART_WRITE_FLASH_DATA']]))
+        if flash_command:
+            preflight = self._flash_restore_preflight
+            if (bytes(command) != bytes([self.DEVICE_CMD['AGB_CART_WRITE_FLASH_DATA'], 1])
+                    or self.MODE != 'AGB' or preflight is None):
+                raise UnsupportedNativeFeature(_localized_label(
+                    'The Beggar plugin does not support this GBA flash programming algorithm.',
+                    '盖中盖插件不支持此 GBA Flash 编程算法'))
+            with self._lock:
+                self._native.write('FLASH', address, buffer)
+                self.FW_VAR['ADDRESS'] = address + len(buffer)
+                if self.INFO.get('action') == 3 and not self.NO_PROG_UPDATE:
+                    self.SetProgress({'action': 'WRITE', 'bytes_added': len(buffer)})
+                return True
         if command not in (None, self.DEVICE_CMD['AGB_CART_WRITE_SRAM'], self.DEVICE_CMD['DMG_CART_WRITE_SRAM']):
             raise UnsupportedNativeFeature(_localized_label(
                 'The Beggar plugin only supports writing byte-addressed SRAM/FRAM saves. '
